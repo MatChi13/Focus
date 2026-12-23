@@ -1,0 +1,6 @@
+* text=auto
+*.ico binary
+*.exe binary
+*.png binary
+*.crt -text
+Guide.html -text

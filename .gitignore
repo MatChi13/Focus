@@ -1,0 +1,35 @@
+# Local settings, credentials and development files
+.env
+.env.*
+settings.json*
+*.user
+*.pfx
+*.p12
+*.key
+*.log
+*.tmp
+.vs/
+.vscode/
+.codex/
+
+# Compiled builds and local backups
+*.exe
+*.dll
+*.pdb
+*.bak
+Focus.previous*
+bin/
+obj/
+/publish/
+*.zip
+
+# Generated quiz reports, screen captures and response data
+/tests/SubjectsRun/
+/tests/*.json
+/tests/*Report.html
+/tests/*.png
+/tests/*.jpg
+
+# Unused prototype icon
+/src/FocusDog*
+/tools/Icon.ps1

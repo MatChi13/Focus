@@ -1,0 +1,133 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Фокус · Проверка ответов</title>
+<style>
+body{background:#edf2f6;color:#152940;font:18px Segoe UI,sans-serif;margin:4vh auto;width:min(94%,990px)}
+nav,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit;border:1px solid #bdcbd8;background:white;border-radius:9px;padding:10px;cursor:pointer;color:inherit}
+main{background:white;border-radius:18px;padding:4%;margin:20px auto}
+small{color:#17695f;font-weight:bold}h1{font-size:clamp(22px,2.4vw,30px);line-height:1.35}
+main button{display:block;width:100%;text-align:left;padding:14px;margin-top:12px;font-size:22px}
+button:hover{border-color:#177667}#check,.ok{background:#12695e;color:white}.bad{background:#ffdfdc}
+aside{line-height:1.5;margin:16px 0}#score{margin-left:auto}
+</style>
+<nav><select id="topic" aria-label="Предмет"><option>Все предметы</option></select><select id="level" aria-label="Сложность"><option>Оба уровня</option><option>Средний</option><option>Сложный</option></select><span id="score"></span></nav>
+<p>Поместите белую карточку в рамку «Фокуса», нажмите «Найти» и отметьте ответ приложения. Затем нажмите «Проверить».</p>
+<main><small id="tag"></small><h1 id="question"></h1><div id="answers"></div></main>
+<footer><button id="prev">← Назад</button><span id="count"></span><button id="next">Далее →</button><button id="check">Проверить</button><button id="skip">Нет ответа</button><button id="reset">Сбросить результаты</button></footer><aside id="result" aria-live="polite"></aside>
+<nav><button id="load">Импорт JSON</button><input hidden type="file" id="file" accept=".json"><button id="save">Сохранить JSON</button><button id="report">Скачать отчёт HTML</button></nav><p>Перед закрытием сохраните JSON. В отчёт входят все разделы независимо от фильтров.</p>
+<script>
+const subjects=['Управленческая экономика','Инноватика','Математический анализ','Линейная алгебра','История']
+const rows=`Цена равна 800 ₽, переменные затраты на единицу — 500 ₽. Постоянные затраты — 180 000 ₽. Сколько единиц нужно продать для прибыли 60 000 ₽?|600|800|300|750|1|Каждая продажа приносит 300 ₽ на покрытие затрат и прибыль. Делим 240 000 на 300.
+Есть 300 свободных машино-часов. Изделие А даёт 900 ₽ маржинального дохода за 3 часа, Б — 700 ₽ за 2 часа. Спрос на Б ограничен 90 штуками, на А не ограничен. Какой план оптимален?|100 А и 0 Б|60 А и 60 Б|50 А и 75 Б|40 А и 90 Б|3|Б приносит 350 ₽ в час против 300 у А. После 90 Б остаётся 120 часов на 40 А.
+Монополист продаёт на двух изолированных рынках. Обратный спрос задан ценами P₁ = 100 − Q₁ и P₂ = 80 − 2Q₂. Предельные издержки равны 20. Как распределить лимит выпуска в 45 единиц для максимума прибыли?|30 и 15|35 и 10|25 и 20|40 и 5|1|Сравним предложенные планы по формуле (80 − Q₁)Q₁ + (60 − 2Q₂)Q₂. Получаем 1950, 1975, 1775 и 1850 соответственно. Среди четырёх вариантов лучший — Б. При свободном выборе объёмов равенство предельных выручек даёт 33⅓ и 11⅔, такого варианта здесь нет.
+Две фирмы по Курно одновременно выбирают объёмы. Цена P = 120 − q₁ − q₂, постоянные предельные издержки равны 20 и 50 соответственно. Какова равновесная цена?|50|65|190/3|170/3|2|Условия оптимума дают 2q₁ + q₂ = 100 и q₁ + 2q₂ = 70. Суммарный выпуск равен 170/3, цена равна 190/3.
+Компания передала стороннему производителю лицензию на свой неиспользуемый патент за роялти. Какой механизм открытых инноваций здесь основной?|Входящее лицензирование|Совместная разработка|Исходящее лицензирование|Краудсорсинг|2|Компания передаёт право использовать собственную технологию внешнему партнёру.
+В модели Басса доля уже принявших продукт равна 0,4. Коэффициент инновации равен 0,02, имитации — 0,30. Какова мгновенная скорость роста этой доли за единицу времени?|0,084|0,140|0,072|0,192|0|Скорость равна (0,02 + 0,30 × 0,4) × (1 − 0,4) = 0,084.
+Пилот стоит 4 млн ₽. С вероятностью 40 % он покажет высокий спрос. При запуске приведённые поступления составят 30 млн при высоком спросе и 8 млн при низком. Запуск стоит 14 млн. Какова ожидаемая чистая ценность стратегии с пилотом и правом отказа? Все суммы приведены к сегодня.|−1,2 млн ₽|6,4 млн ₽|2,8 млн ₽|2,4 млн ₽|3|При низком спросе запуск отменяют. Остаётся 0,4 × (30 − 14) − 4 = 2,4.
+Перед запуском обязательны две независимые проверки. А стоит 6 млн и проходит с вероятностью 0,8. Б стоит 4 млн и проходит с вероятностью 0,5. После провала проект закрывают. Какой порядок минимизирует ожидаемые затраты без дисконтирования?|А → Б, 9,2 млн|Б → А, 7 млн|Б → А, 8,8 млн|А → Б, 8 млн|1|Б первой даёт 4 + 0,5 × 6 = 7. Обратный порядок стоит 6 + 0,8 × 4 = 9,2.
+Найдите предел (eˣ − 1 − x) / x² при x → 0.|0|1|2|1/2|3|После вычитания первых двух членов ряда экспоненты остаётся x²/2 + o(x²).
+Вычислите интеграл ∫₀¹ x ln(x) dx.|−1/2|−1/4|1/4|−1|1|Первообразная равна x² ln(x)/2 − x²/4. На нижней границе её предел равен нулю.
+Для каких вещественных a сходится интеграл от 0 до ∞ функции xᵃ / (1 + x³)?|−1 < a < 2|0 < a < 3|−1 ≤ a ≤ 2|−2 < a < 1|0|У нуля требуется a > −1. На бесконечности требуется a − 3 < −1. Обе границы исключаются.
+Чему равен предел при n → ∞ величины n² ∫₀¹ xⁿ(1 − x) dx?|0|1/2|1|∞|2|Интеграл равен 1/(n + 1) − 1/(n + 2). После умножения получаем n²/((n + 1)(n + 2)).
+Матрица A размера 4 × 7 имеет ранг 3. Какова размерность пространства решений Ax = 0?|1|3|4|7|2|Из размерности области определения вычитаем ранг. Получаем 7 − 3 = 4.
+При каком a матрица со строками (1, 2, 0), (0, 1, 3), (2, 0, a) вырождена?|−12|12|−6|6|0|Определитель равен a + 12. Вырожденность означает, что он равен нулю.
+Нильпотентный оператор N действует в пространстве размерности 6. Ранги N, N² и N³ равны 3, 1 и 0. Каковы размеры жордановых блоков?|3 и 3|2, 2 и 2|4, 1 и 1|3, 2 и 1|3|Падения ранга 6 → 3 → 1 → 0 дают число блоков длины хотя бы 1, 2 и 3 соответственно. Это 3, 2 и 1 блок.
+Вещественная матрица A размера 5 × 5 удовлетворяет A² = 3A. След A равен 9. Найдите det(I + A).|16|64|81|256|1|Корни t(t − 3) различны. По следу собственное значение 3 имеет кратность три, остальные два равны нулю. Получаем 4³.
+Какая последовательность событий верна, от раннего к позднему?|Смутное время → опричнина → Соборное уложение|Опричнина → Смутное время → Соборное уложение|Опричнина → Соборное уложение → Смутное время|Соборное уложение → опричнина → Смутное время|1|Опричнина относится к 1565–1572 годам, Смута — к рубежу XVI и XVII веков, Соборное уложение принято в 1649 году.
+Какое изменение непосредственно связано с переходом к НЭПу в 1921 году?|Введение продразвёрстки|Начало сплошной коллективизации|Отмена выкупных платежей|Замена продразвёрстки продналогом|3|Продналог устанавливался заранее. После его уплаты крестьяне могли распоряжаться оставшимися излишками.
+Какой мир завершил войну России с Османской империей, начавшуюся в 1768 году, и закрепил формальную независимость Крымского ханства до его присоединения к России?|Ясский|Адрианопольский|Кючук-Кайнарджийский|Бухарестский|2|Кючук-Кайнарджийский мир заключён в 1774 году. Присоединение Крыма к Российской империи произошло в 1783 году.
+Какая пара событий произошла после Венского конгресса, но до революций 1848 года?|Восстание декабристов и Июльская революция во Франции|Восстание декабристов и Крымская война|Тильзитский мир и восстание декабристов|Июльская революция во Франции и объединение Италии в 1861 году|0|Венский конгресс завершился в 1815 году. Восстание декабристов произошло в 1825 году, Июльская революция — в 1830-м.`.split('\n').map(s=>s.split('|'))
+const $=id=>document.getElementById(id)
+subjects.forEach(s=>$('topic').add(new Option(s)))
+let pos=0,done={},choice,list
+function filter(){
+ list=rows.map((r,i)=>i).filter(i=>(!$('topic').selectedIndex||$('topic').selectedIndex===1+Math.floor(i/4))&&(!$('level').selectedIndex||$('level').selectedIndex===1+Math.floor(i%4/2)))
+ pos=0;show()
+}
+function show(){
+ const i=list[pos],r=rows[i],key=+r[5],locked=i in done
+ choice=done[i]
+ $('tag').textContent=subjects[Math.floor(i/4)]+' · '+(i%4<2?'Средний':'Сложный')
+ $('question').textContent=r[0]
+ $('answers').replaceChildren()
+ for(let j=0;j<4;j++){
+ const b=document.createElement('button')
+ b.textContent='АБВГ'[j]+'. '+r[j+1]
+ if(locked)b.className=j===key?'ok':j===choice?'bad':''
+ b.onclick=()=>{if(locked)return;choice=j;for(const x of $('answers').children)x.style.background='';b.style.background='#dceaff';$('check').disabled=false}
+ $('answers').append(b)
+ }
+ $('result').textContent=locked?(choice===null?'Без ответа. ':choice===key?'Верно. ':'Ошибка. ')+'Ответ '+ 'АБВГ'[key]+'. '+r[6]:''
+ $('skip').disabled=locked
+ $('check').disabled=true
+ $('count').textContent=(pos+1)+' / '+list.length
+ $('score').textContent='Верно по всем темам '+Object.keys(done).filter(k=>done[k]===+rows[k][5]).length+' из '+Object.keys(done).length+' проверенных'
+}
+$('check').onclick=()=>{done[list[pos]]=choice;show()}
+$('next').onclick=()=>{pos=(pos+1)%list.length;show()}
+$('prev').onclick=()=>{pos=(pos+list.length-1)%list.length;show()}
+$('topic').onchange=$('level').onchange=filter
+$('reset').onclick=()=>{if(!confirm('Сбросить все результаты?'))return;done={};pos=0;show()}
+filter()
+const letters='АБВГ'
+function serialize(){
+ return JSON.stringify({quiz:'subjects-v1',answers:Object.fromEntries(Object.entries(done).map(([i,v])=>[Number(i)+1,v===null?null:letters[v]]))},null,2)
+}
+function decode(raw){
+ const {quiz,answers}=JSON.parse(raw)
+ if(quiz!=='subjects-v1'||!answers||typeof answers!=='object'||Array.isArray(answers))throw Error()
+ const data={}
+ for(const [id,v] of Object.entries(answers)){
+  if(!/^(?:[1-9]|1\d|20)$/.test(id)||!(v===null||typeof v==='string'&&/^[АБВГ]$/.test(v)))throw Error()
+  data[id-1]=v===null?null:letters.indexOf(v)
+ }
+ return data
+}
+function report(){
+ const ids=rows.map((_,i)=>i)
+ const status=i=>!(i in done)?3:done[i]===null?2:done[i]===+rows[i][5]?0:1
+ function stats(label,group){
+  const n=[0,0,0,0]
+  group.forEach(i=>n[status(i)]++)
+  const total=group.length-n[3]
+  return '<tr><th>'+label+'</th>'+n.map(x=>'<td>'+x+'</td>').join('')+'<td>'+(total?(100*n[0]/total).toLocaleString('ru',{maximumFractionDigits:1})+' %':'—')+'</td></tr>'
+ }
+ let html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Фокус · Результаты квиза</title><style>body{font:17px/1.5 Segoe UI,sans-serif;color:#142d41;margin:4% auto;width:94%;max-width:980px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #ccd9df;text-align:left}div{overflow:auto}article{break-inside:avoid;border-left:4px solid;padding:10px 18px;margin:18px 0}p{margin:6px 0}.s1{border-color:#b32c29;background:#fff2ef}.s2{border-color:#b77600;background:#fff8df}.s0,b{color:#10695c}</style><h1>Фокус · Результаты квиза</h1>'
+ html+='<p>Есть данные по '+Object.keys(done).length+' из 20 вопросов. Доля верных учитывает задания без ответа. Вопросы без данных исключены из расчёта.</p><div><table><tr><th>Раздел</th><th>Верно</th><th>Ошибки</th><th>Без ответа</th><th>Нет данных</th><th>Доля верных</th></tr>'+stats('Всего',ids)
+ subjects.forEach((s,j)=>html+=stats(s,ids.slice(j*4,j*4+4)))
+ html+=stats('Средний',ids.filter(i=>i%4<2))+stats('Сложный',ids.filter(i=>i%4>=2))+'</table></div>'
+ for(const k of [1,2,0,3]){
+  const group=ids.filter(i=>status(i)===k)
+  if(!group.length)continue
+  html+='<h2>'+['Верно','Ошибки','Без ответа','Нет данных'][k]+'</h2>'
+  if(k===3){html+='№ '+group.map(i=>i+1).join(', ');continue}
+  for(const i of group){
+   const r=rows[i],option=j=>letters[j]+'. '+r[j+1]
+   html+='<article class="s'+k+'"><strong>№ '+(i+1)+' · '+subjects[Math.floor(i/4)]+' · '+(i%4<2?'Средний':'Сложный')+'</strong><p>'+r[0]+'</p><p>'+(k===2?'Приложение не ответило':'Ответ приложения — '+option(done[i]))+'</p><b>Верный ответ — '+option(+r[5])+'</b><p>'+r[6]+'</p></article>'
+  }
+ }
+ return html+'</html>'
+}
+function download(name,data,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}))
+ a.download=name
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('skip').onclick=()=>{done[list[pos]]=null;show()}
+$('save').onclick=()=>download('FocusResults.json',serialize(),'application/json')
+$('report').onclick=()=>download('FocusReport.html',report(),'text/html')
+$('load').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ e.target.value=''
+ try{
+  const data=decode(await f.text())
+  if(Object.keys(done).length&&!confirm('Заменить текущие результаты данными из файла?'))return
+  done=data
+  $('topic').selectedIndex=$('level').selectedIndex=0
+  filter()
+ }catch{alert('Файл не подходит. Выберите JSON, сохранённый из этого квиза.')}
+}
+</script></html>
