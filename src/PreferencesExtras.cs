@@ -50,7 +50,11 @@ namespace Focus
                     : "Уточнить уровни в каталоге без ключа и снимка.";
             }
             Dialog.Item<StackPanel>("ReasoningPanel").Visibility=Show(levels.Length>0);
+            var auto=Dialog.Item<CheckBox>("AutoDepth");
+            auto.Visibility=Show(levels.Length>0);
             bindingEffort=true;
+            auto.IsChecked=levels.Length>0 && edit.AutoDepth(model);
+            Dialog.Item<DockPanel>("ManualDepth").Visibility=Show(auto.IsChecked!=true);
             try
             {
                 box.Items.Clear();
@@ -65,7 +69,8 @@ namespace Focus
                 string param=tokens?"thinking.budget_tokens":mode==Mode.Claude?"output_config.effort":
                     Provider.IsOpenAI(mode)||mode==Mode.OpenRouter?"reasoning.effort":"reasoning_effort";
                 box.ToolTip=param+" · "+model;
-                Dialog.Item<TextBlock>("EffortHint").Text=param+" · Чем глубже рассуждение, тем больше времени и токенов может потребоваться.";
+                Dialog.Item<TextBlock>("EffortHint").Text=auto.IsChecked==true ?
+                    "Глубина рассуждения · "+(edit.CurrentPlan==Plan.Balance?"зависит от сложности вопроса":Reasoning.Label(Options.Depth(mode,edit.CurrentPlan,model,profile,null),tokens)) : param+" · Чем глубже рассуждение, тем больше времени и токенов может потребоваться.";
             }
             finally { bindingEffort=false; }
         }
@@ -75,8 +80,13 @@ namespace Focus
             if (bindingEffort) return;
             var item=Dialog.Item<ComboBox>("Effort").SelectedItem as ComboBoxItem;
             if (item==null || displayedModel!=CurrentModel()) return;
-            if (Provider.IsOpenAI(edit.Mode)) edit.OpenAIEffort=(string)item.Tag;
-            else if (Provider.IsNew(edit.Mode)) edit.Service(edit.Mode).Efforts[displayedModel]=(string)item.Tag;
+            if (Provider.IsOpenAI(edit.Mode)) { edit.OpenAIEffort=(string)item.Tag; edit.OpenAuto=false; }
+            else if (Provider.IsNew(edit.Mode))
+            {
+                var service=edit.Service(edit.Mode);
+                service.Efforts[displayedModel]=(string)item.Tag;
+                service.Automatic=false;
+            }
         }
 
         private void CancelCatalog()

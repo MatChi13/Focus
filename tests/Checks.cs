@@ -60,6 +60,8 @@ namespace Focus
         {
             try
             {
+                if (args.Length==1 && (args[0]=="bench" || args[0]=="bench-gemini"))
+                    return Benchmark(args[0]=="bench-gemini").GetAwaiter().GetResult();
                 if (args.Length==7 && args[0]=="quiz-batch")
                 {
                     CheckQuizBatch(args).GetAwaiter().GetResult();
@@ -199,6 +201,7 @@ namespace Focus
                         Verify(live.Text.Contains("Москва") && live.Links.Count>0,"live Wikipedia search");
                     }
                 }
+                TestFeatures().GetAwaiter().GetResult();
                 TestNewQuizzes().GetAwaiter().GetResult();
                 TestFollowUp().GetAwaiter().GetResult();
                 var app = new Application();
@@ -207,10 +210,12 @@ namespace Focus
                 TestProviderSettings();
                 TestKeyGuides();
                 TestSettingsScroll();
+                TestFeatureUI(args.Contains("render"));
                 TestQuizSettings();
                 TestNewSettings();
                 TestExample();
                 var view=new Overlay();
+                TestQuickMenu(view);
                 Verify(view.Window.Icon!=null && view.Window.Icon.Width>=128 &&
                     view.Window.Item<System.Windows.Controls.Image>("BrandIcon").Source==view.Window.Icon,
                     "classic icon loaded for the application and title bar");

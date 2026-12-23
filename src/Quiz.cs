@@ -23,7 +23,7 @@ namespace Focus
         internal static Quiz Extract(List<Line> lines)
         {
             var rows=lines.Where(l=>!string.IsNullOrWhiteSpace(l.Text) && !IsHeading(l.Text) &&
-                !Regex.IsMatch(l.Text.Trim(),@"^(?:[оo○◯●•☐]|верно|неверно|правильно|неправильно|(?:вопрос|задание)\s*№?\s*\d+(\s+из\s+\d+)?)$",Ignore))
+                !Regex.IsMatch(l.Text.Trim(),@"^(?:[оo○◯●•☐☑□✓]|верно|неверно|правильно|неправильно|(?:вопрос|задание)\s*№?\s*\d+(\s+из\s+\d+)?)$",Ignore))
                 .OrderBy(l=>l.Box.Top).ThenBy(l=>l.Box.Left).ToList();
             int end=rows.FindIndex(l=>l.Text.Contains("?"));
             // Imperatives need no question mark. A sentence may also continue
@@ -35,9 +35,28 @@ namespace Focus
                     rows.Skip(end+1).Take(start-end-1).All(l=>Matching.Unlabel(l.Text)==l.Text && !l.Text.Contains("?")) &&
                     rows[start].Box.Top-rows[start-1].Box.Bottom>rows[start].Box.Height)))
                 end=start-1;
+            if (end<0)
+            {
+                int boxes=rows.FindIndex(l=>Regex.IsMatch(l.Text,@"^\s*[□☐☑✓]\s*\S"));
+                if (boxes>0 && rows.Take(boxes).Any(l=>MultiInstruction(l.Text))) end=boxes-1;
+                // Checkbox glyphs may be separate OCR regions or missing.
+                // Accept a separated list only after a complete instruction.
+                if (boxes<0)
+                    for (int i=1;i<rows.Count-1 && i<=8;i++)
+                    {
+                        var b=rows[i].Box;
+                        if (b.Top-rows[i-1].Box.Bottom<b.Height ||
+                            Math.Abs(b.Left-rows[i+1].Box.Left)>b.Height ||
+                            !Regex.IsMatch(rows[i-1].Text.TrimEnd(),@"[.:!]$")) continue;
+                        if (MultiInstruction(string.Join(" ",rows.Take(i).Select(l=>l.Text))))
+                        { end=i-1; break; }
+                    }
+            }
             if (end<0 || end>7 || end+2>=rows.Count) return null;
             string question=string.Join(" ",rows.Take(end+1).Select(l=>l.Text.Trim()));
             if (question.Length<6 || question.Length>1200) return null;
+            if (end+1<rows.Count && MultiInstruction(rows[end+1].Text) && Matching.Unlabel(rows[end+1].Text)==rows[end+1].Text)
+                question+=" "+rows[++end].Text.Trim();
             var choices=new List<Line>();
             foreach (var row in rows.Skip(end+1))
             {
@@ -69,7 +88,7 @@ namespace Focus
 
         internal static bool IsInstruction(string s)
         {
-            return Regex.IsMatch(s,@"\b(?:найдите|вычислите|определите|выберите|интеграл\w*|предел|find|calculate|evaluate)\b",Ignore);
+            return Regex.IsMatch(s,@"\b(?:найдите|вычислите|определите|выберите|отметьте|укажите|назовите|select|choose|интеграл\w*|предел|find|calculate|evaluate)\b",Ignore);
         }
 
         internal string Context()
@@ -107,6 +126,9 @@ namespace Focus
                 .Replace('ё','е').Replace('−','-').Replace('—','-').Replace('–','-').Replace('‑','-').Replace('‐','-');
             s=Regex.Replace(s,@"(?<=\d),(?=\d)",".");
             s=Regex.Replace(s,@"\s*([=+\-*/<>≤≥%])\s*","$1");
+            // Cyrillic OCR may recognise a multiplication sign as х, or π as п.
+            s=Regex.Replace(s,@"(?<=\d)\s*[×хx]\s*(?=\d)","*");
+            s=Regex.Replace(s,@"(?<!\w)[\dзб]+[пπ]\b",m=>m.Value.Replace('з','3').Replace('б','6').Replace('п','π'));
             if (Regex.IsMatch(s,@"[<>≤≥]"))
                 s=s.Replace("<=","≤").Replace(">=","≥").Replace('а','a').Replace('х','x');
             s=Regex.Replace(s,@"(?<=\d)\s*(млн|тыс)\.?\s*(?:р\.?|руб\.?|₽)?$"," $1");
@@ -229,7 +251,7 @@ namespace Focus
         internal bool NeedsReview(Answer answer)
         {
             if (OnlyLabel(answer.Headline) || Guess(answer)) return true;
-            if (answer.Picks.Count>1) return false;
+            if (MultiCandidate(answer)) return Multiple(answer)==null;
             if (Match(answer.Headline)==null) return true;
             return answer.Text==answer.Headline && MatchText(answer.Headline)!=null;
         }
@@ -241,6 +263,7 @@ namespace Focus
 
         internal void AttachPick(Answer answer)
         {
+            if (MultiCandidate(answer)) return;
             var choice=Match(answer.Headline);
             if (choice==null || answer.Picks.Count>1) return;
             if (answer.Picks.Count==1 && Match(answer.Picks[0].Text)!=choice) return;

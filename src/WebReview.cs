@@ -10,11 +10,11 @@ namespace Focus
     internal sealed class QuizPrompt
     {
         internal readonly string SystemText, Question;
-        internal QuizPrompt(bool image,string text,List<WebHit> hits,Quiz quiz,bool review)
+        internal QuizPrompt(bool image,string text,List<WebHit> hits,Quiz quiz,bool review,bool native=false)
         {
             Question=!image ? "Распознанный текст задания:\n"+Quiz.Readable(text) : "Ответь на вопрос в приложенном изображении.";
             var json=new JavaScriptSerializer();
-            SystemText=hits==null ? Search.GigaPrompt : Search.GigaDraftPrompt;
+            SystemText=native ? Search.NativePrompt : hits==null ? Search.GigaPrompt : Search.GigaDraftPrompt;
             if (hits!=null && hits.Count>0)
             {
                 SystemText=Search.GigaWebPrompt;
@@ -54,7 +54,7 @@ namespace Focus
             Action<string> progress,CancellationToken token);
 
         internal static async Task<Answer> Run(string engine,Generate generate,Action<string> progress,
-            Task<SearchResults> search,Task<List<Line>> ocr,CancellationToken ct,System.Diagnostics.Stopwatch elapsed=null)
+            Task<SearchResults> search,Task<List<Line>> ocr,CancellationToken ct,System.Diagnostics.Stopwatch elapsed=null,bool precise=false,bool native=false)
         {
             var quiz=ocr!=null && ocr.Status==TaskStatus.RanToCompletion ? Quiz.Extract(ocr.Result) : null;
             var available=search.IsCompleted ? await search : new SearchResults();
@@ -69,7 +69,7 @@ namespace Focus
             // Only preview a complete matching line. The final marker still
             // depends on the full answer and any review, never on this event.
             Action<string> stream=line=>{
-                if (quiz==null || (elapsed!=null && quiz.CanPreview(line))) show(line);
+                if (!precise && (quiz==null || (elapsed!=null && engine!="GigaChat" && quiz.CanPreview(line)))) show(line);
             };
             var answer=await generate(available,quiz,false,false,stream,ct);
             ct.ThrowIfCancellationRequested();
@@ -81,16 +81,17 @@ namespace Focus
             // four-second target waiting for search after a malformed first reply.
             // Only a confident, uniquely located quiz answer can skip a late
             // optional review. Ambiguous choices still get an independent check.
-            bool timed=elapsed!=null && !weak && quiz!=null && quiz.Match(answer.Headline)!=null;
-            Func<int> remaining=()=>timed ? Math.Max(0,3900-(int)elapsed.ElapsedMilliseconds) : 6000;
-            if ((weak || timed) && !search.IsCompleted)
+            bool timed=!precise && elapsed!=null && !weak && quiz!=null &&
+                (quiz.MultiCandidate(answer) || quiz.Match(answer.Headline)!=null);
+            Func<int> remaining=()=>precise ? Math.Max(1500,15000-(int)(elapsed==null?0:elapsed.ElapsedMilliseconds)) : timed ? Math.Max(0,3900-(int)elapsed.ElapsedMilliseconds) : 6000;
+            if (!precise && (weak || timed) && !search.IsCompleted)
                 await Task.WhenAny(search,Task.Delay(Math.Min(850,remaining()),ct));
-            var hits=(weak || timed) && !search.IsCompleted
+            var hits=!precise && (weak || timed) && !search.IsCompleted
                 ? new SearchResults("Поиск не успел к повторной проверке.") : await search;
             ct.ThrowIfCancellationRequested();
             bool verified=ready || answer.RetryUsedSources;
             bool failed=false;
-            bool review=weak || (!verified && hits.Count>0);
+            bool review=precise || weak || (!verified && hits.Count>0);
             int budget=remaining();
             if (review && (answer.Retried || budget<450))
             {
@@ -110,13 +111,15 @@ namespace Focus
                         var final=await generate(hits,quiz,true,textReview,t=>{},verify.Token);
                         verify.Token.ThrowIfCancellationRequested();
                         if (Quiz.Guess(final) || (quiz==null ? Quiz.OnlyLabel(final.Headline) :
-                            quiz.IsAmbiguous(final.Headline) || (!weak && quiz.Match(final.Headline)==null)))
+                            quiz.IsAmbiguous(final.Headline) || (quiz.MultiCandidate(final) ? quiz.Multiple(final)==null : !weak && quiz.Match(final.Headline)==null)))
                             throw new Notice("Неполный ответ при проверке.");
                         verified=hits.Count>0;
                         var previousRow=quiz==null?null:quiz.Match(displayed);
                         bool sameRow=previousRow!=null && previousRow==quiz.Match(final.Headline);
-                        if (verified && displayed!=null && !sameRow && !string.Equals(final.Headline,displayed,StringComparison.OrdinalIgnoreCase))
-                            final.WebNote="Ответ уточнён после веб-проверки.";
+                        if (!weak && quiz!=null && quiz.MultiCandidate(answer) && quiz.MultiCandidate(final))
+                            sameRow=quiz.Multiple(answer).SequenceEqual(quiz.Multiple(final));
+                        if (displayed!=null && !sameRow && !string.Equals(final.Headline,displayed,StringComparison.OrdinalIgnoreCase))
+                            final.WebNote=verified?"Ответ уточнён после веб-проверки.":"При повторном решении ответ изменился. Сверьте обоснование.";
                         if (!sameRow) show(final.Headline);
                         answer=final;
                     }
@@ -133,7 +136,8 @@ namespace Focus
             answer.Engine=verified ? engine+" + поиск" : failed ? engine+" · без проверки" : engine+" · без источников";
             if (Quiz.Guess(answer)) answer.WebNote="Не удалось надёжно определить вариант. Проверьте условие и ответ.";
             else if (failed && weak) answer.WebNote="Уточнить ответ не удалось. Проверьте вариант самостоятельно.";
-            else if (hits.Count==0) answer.WebNote=hits.Reason+" Ответ без веб-проверки.";
+            else if (precise && failed) answer.WebNote="Не удалось завершить повторную проверку. Показан первый полный ответ.";
+            else if (!native && hits.Count==0) answer.WebNote=((answer.WebNote??"")+" "+hits.Reason+" Ответ без веб-проверки.").Trim();
             else if (failed) answer.WebNote="Повторная проверка не завершена. Показан первый ответ модели.";
             foreach (var hit in hits) answer.Link(hit.Url.AbsoluteUri);
             return answer;

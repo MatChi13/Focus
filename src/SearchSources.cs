@@ -40,7 +40,7 @@ namespace Focus
             return word.Substring(0,Math.Min(8,word.Length-(word.Length>6 ? 2 : 1)));
         }
 
-        internal static SearchResults Rank(string query,IEnumerable<WebHit> candidates)
+        internal static SearchResults Rank(string query,IEnumerable<WebHit> candidates,int max=3)
         {
             var terms=Terms(query).Select(Stem).Distinct().ToArray();
             var topic=WikiTerms(query);
@@ -64,7 +64,7 @@ namespace Focus
             {
                 if (result.Any(h=>h.Url.Host==pair.Value.Url.Host)) continue;
                 result.Add(pair.Value);
-                if (result.Count==3) break;
+                if (result.Count==max) break;
             }
             return result;
         }

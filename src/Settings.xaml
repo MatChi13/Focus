@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Фокус · Настройки" Topmost="True" Background="Transparent" WindowStyle="None" ResizeMode="NoResize"
         Width="492" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowsTransparency="True">
-  <Border Background="{StaticResource Panel}" BorderThickness="1" BorderBrush="#637182" CornerRadius="16" Padding="23,16,23,20">
+  <Border Background="{DynamicResource Panel}" BorderThickness="1" BorderBrush="#637182" CornerRadius="16" Padding="23,16,23,20">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -11,7 +11,7 @@
       <DockPanel>
         <Button x:Name="Back" Style="{StaticResource Glyph}" Content="&#xE8BB;" DockPanel.Dock="Right" ToolTip="Отмена" IsCancel="True"/>
         <Button x:Name="Manual" DockPanel.Dock="Right" Content="Инструкция" Style="{StaticResource Small}"
-                Background="#203D3C" Padding="12,3" Margin="4,0,9,0" ToolTip="Открыть локальную инструкцию в браузере"/>
+                Background="{DynamicResource Tint}" Padding="12,3" Margin="4,0,9,0" ToolTip="Открыть локальную инструкцию в браузере"/>
         <TextBlock x:Name="Head" Background="Transparent" Cursor="SizeAll" FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center" Text="Настройки"/>
       </DockPanel>
       <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" Style="{StaticResource FocusScroll}" Margin="0,4,-16,0">
@@ -28,59 +28,61 @@
         <RadioButton x:Name="Local" GroupName="mode" Content="Локально"/>
       </UniformGrid>
       <DockPanel x:Name="OpenPanel" Margin="0,10,0,0" Visibility="Collapsed">
-        <TextBlock Text="Режим OpenAI" VerticalAlignment="Center" FontSize="13" Margin="0,0,15,0"/>
-        <ComboBox x:Name="OpenMode" Height="32" VerticalContentAlignment="Center" FontSize="14" AutomationProperties.Name="Режим OpenAI">
+        <TextBlock Text="Режим ответа" VerticalAlignment="Center" FontSize="13" Margin="0,0,15,0"/>
+        <ComboBox x:Name="OpenMode" Height="32" VerticalContentAlignment="Center" FontSize="14" AutomationProperties.Name="Режим ответа">
           <ComboBoxItem Content="Баланс"/>
-          <ComboBoxItem Content="С поиском"/>
-          <ComboBoxItem Content="Быстро"/>
+          <ComboBoxItem Content="Точный"/>
+          <ComboBoxItem Content="Быстрый"/>
         </ComboBox>
       </DockPanel>
+      <TextBlock x:Name="PlanHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" FontSize="12"/>
+      <CheckBox x:Name="OpenParallel" Foreground="{DynamicResource Body}" Margin="0,6,0,0" FontSize="13"
+                Content="Параллельный поиск в DuckDuckGo по тексту вопроса"/>
       <DockPanel x:Name="ProviderPanel" Margin="0,10,0,1" Visibility="Collapsed">
         <TextBlock Text="Модель" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <Button x:Name="ModelReset" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="Сбросить" Margin="4,0,0,0" ToolTip="Вернуть стандартную модель"/>
-        <TextBox x:Name="ModelId" Height="32" FontSize="14" Background="#0D131B" Foreground="White" BorderBrush="#455465" CaretBrush="White" VerticalContentAlignment="Center" Padding="7,0" MaxLength="128" AutomationProperties.Name="Идентификатор модели" ToolTip="Можно ввести другой идентификатор модели выбранного сервиса"/>
+        <TextBox x:Name="ModelId" Height="32" FontSize="14" Background="{DynamicResource Field}" Foreground="{DynamicResource Body}" BorderBrush="{DynamicResource Outline}" CaretBrush="{DynamicResource Body}" VerticalContentAlignment="Center" Padding="7,0" MaxLength="128" AutomationProperties.Name="Идентификатор модели" ToolTip="Можно ввести другой идентификатор модели выбранного сервиса"/>
       </DockPanel>
       <DockPanel x:Name="GigaPanel" Margin="0,11,0,3" Visibility="Collapsed">
         <TextBlock Text="Модель и данные" FontSize="13" VerticalAlignment="Center" Margin="0,0,15,0"/>
         <ComboBox x:Name="GigaModel" Height="32" VerticalContentAlignment="Center" FontSize="14" AutomationProperties.Name="Модель GigaChat и тип данных"/>
       </DockPanel>
       <StackPanel x:Name="ReasoningPanel" Visibility="Collapsed" Margin="0,9,0,0">
-        <DockPanel>
+        <DockPanel x:Name="ManualDepth">
           <TextBlock Text="Глубина рассуждения" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
           <ComboBox x:Name="Effort" Height="32" FontSize="13" VerticalContentAlignment="Center"
                     AutomationProperties.Name="Глубина рассуждения" MaxDropDownHeight="280"/>
         </DockPanel>
-        <TextBlock x:Name="EffortHint" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,4,0,0"/>
+        <TextBlock x:Name="EffortHint" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
       </StackPanel>
       <DockPanel x:Name="RouterPanel" Visibility="Collapsed" Margin="0,5,0,0">
         <Button x:Name="RouterLevels" DockPanel.Dock="Right" Content="Проверить уровни" Style="{StaticResource Small}"
                 ToolTip="Загрузить общедоступный каталог OpenRouter без ключа и снимка"/>
-        <TextBlock x:Name="RouterStatus" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+        <TextBlock x:Name="RouterStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
       </DockPanel>
       <WrapPanel>
-        <CheckBox x:Name="TextOnly" Visibility="Collapsed" Margin="0,8,14,1" Foreground="White" FontSize="13"
+        <CheckBox x:Name="TextOnly" Visibility="Collapsed" Margin="0,8,14,1" Foreground="{DynamicResource Body}" FontSize="13"
                   Content="Только текст" VerticalContentAlignment="Center"/>
-        <CheckBox x:Name="GigaBalance" Visibility="Collapsed" Margin="0,8,0,1" Foreground="#85F1D9" FontSize="13" FontWeight="SemiBold"
-                  Content="Баланс · параллельный веб-поиск" VerticalContentAlignment="Center"/>
+        <CheckBox x:Name="AutoDepth" FontSize="13" Foreground="{DynamicResource Body}" Margin="0,8,0,1" Content="Глубина по режиму" VerticalContentAlignment="Center"/>
       </WrapPanel>
-      <CheckBox x:Name="FormulaImages" Visibility="Collapsed" Foreground="White" FontSize="13" Margin="0,6,0,1"
+      <CheckBox x:Name="FormulaImages" Visibility="Collapsed" Foreground="{DynamicResource Body}" FontSize="13" Margin="0,6,0,1"
                 VerticalContentAlignment="Center" Content="Снимок рамки для сложных формул"
                 ToolTip="Исключение для Gemini. При признаках сложной формулы в вопросе передаётся вся рамка."/>
-      <CheckBox x:Name="GeminiWiki" Visibility="Collapsed" Foreground="White" FontSize="13" Margin="0,6,0,1"
+      <CheckBox x:Name="GeminiWiki" Visibility="Collapsed" Foreground="{DynamicResource Body}" FontSize="13" Margin="0,6,0,1"
                 VerticalContentAlignment="Center" Content="Резервный поиск по Википедии"
                 ToolTip="Если DuckDuckGo не вернул подходящих фрагментов, отправить Википедии ключевые слова вопроса."/>
-      <CheckBox x:Name="GigaWiki" Visibility="Collapsed" Foreground="White" FontSize="13" Margin="0,6,0,1"
+      <CheckBox x:Name="GigaWiki" Visibility="Collapsed" Foreground="{DynamicResource Body}" FontSize="13" Margin="0,6,0,1"
                 VerticalContentAlignment="Center" Content="Резервный поиск по Википедии"
                 ToolTip="Искать параллельно с DuckDuckGo по ключевым словам вопроса. Без снимка и ключа."/>
       <DockPanel x:Name="GigaNetwork" Visibility="Collapsed" Margin="0,6,0,0">
         <Button x:Name="CheckNetwork" Style="{StaticResource Small}" Content="Проверить связь" DockPanel.Dock="Right"
                 ToolTip="Проверить оба сервера GigaChat без ключа и снимка"/>
-        <CheckBox x:Name="GigaDirect" Foreground="White" FontSize="13" VerticalAlignment="Center"
+        <CheckBox x:Name="GigaDirect" Foreground="{DynamicResource Body}" FontSize="13" VerticalAlignment="Center"
                   VerticalContentAlignment="Center" Content="Напрямую без прокси"
                   ToolTip="Только для GigaChat. Сервис увидит IP прямого подключения. Системные настройки Windows останутся прежними."/>
       </DockPanel>
-      <TextBlock x:Name="NetworkResult" TextWrapping="Wrap" Visibility="Collapsed" FontSize="13" Foreground="#E3EDF8" Margin="0,4,0,1"/>
-      <TextBlock x:Name="Hint" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" LineHeight="18" Margin="0,7,0,9"/>
+      <TextBlock x:Name="NetworkResult" TextWrapping="Wrap" Visibility="Collapsed" FontSize="13" Foreground="{DynamicResource Body}" Margin="0,4,0,1"/>
+      <TextBlock x:Name="Hint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="13" LineHeight="18" Margin="0,7,0,9"/>
       <StackPanel x:Name="KeyPanel">
       <DockPanel>
         <Button x:Name="Forget" Content="Удалить ключ" Style="{StaticResource Small}" DockPanel.Dock="Right"/>
@@ -88,17 +90,22 @@
         <Button x:Name="KeyHelp" Content="Как получить ключ?" Style="{StaticResource Small}" HorizontalAlignment="Left"
                 Margin="5,0,0,0" ToolTip="Показать инструкцию для выбранного сервиса"/>
       </DockPanel>
-      <Border CornerRadius="8" BorderBrush="#455465" BorderThickness="1" Background="#0D131B" Padding="10,8" Margin="0,5,0,0">
+      <Border CornerRadius="8" BorderBrush="{DynamicResource Outline}" BorderThickness="1" Background="{DynamicResource Field}" Padding="10,8" Margin="0,5,0,0">
         <Grid x:Name="Passwords">
-          <PasswordBox x:Name="Secret" AutomationProperties.Name="Ключ OpenAI API" Background="Transparent" Foreground="White" CaretBrush="White" BorderThickness="0" FontSize="14" MaxLength="512"/>
-          <PasswordBox x:Name="GigaSecret" AutomationProperties.Name="GigaChat Authorization Key" Background="Transparent" Foreground="White" CaretBrush="White" BorderThickness="0" FontSize="14" MaxLength="2048" Visibility="Collapsed"/>
+          <PasswordBox x:Name="Secret" AutomationProperties.Name="Ключ OpenAI API" Background="Transparent" Foreground="{DynamicResource Body}" CaretBrush="{DynamicResource Body}" BorderThickness="0" FontSize="14" MaxLength="512"/>
+          <PasswordBox x:Name="GigaSecret" AutomationProperties.Name="GigaChat Authorization Key" Background="Transparent" Foreground="{DynamicResource Body}" CaretBrush="{DynamicResource Body}" BorderThickness="0" FontSize="14" MaxLength="2048" Visibility="Collapsed"/>
         </Grid>
       </Border>
-      <TextBlock x:Name="KeyInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,10"/>
-      <Border x:Name="KeyGuidePanel" Background="#1B2B34" BorderBrush="#335452" BorderThickness="1"
+      <TextBlock x:Name="KeyInfo" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,10"/>
+      <WrapPanel Margin="0,0,0,6">
+        <Button x:Name="ProbeKey" Style="{StaticResource Small}" Background="{DynamicResource Tint}" Content="Проверить API" ToolTip="Запросить доступ без отправки снимка и без генерации ответа"/>
+        <Button x:Name="ProbeHost" Style="{StaticResource Small}" Margin="5,0,0,0" Content="Диагностика сети" ToolTip="Проверить соединение без ключа и снимка"/>
+      </WrapPanel>
+      <TextBlock x:Name="ProbeResult" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource Muted}"/>
+      <Border x:Name="KeyGuidePanel" Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
               CornerRadius="9" Padding="12,10" Margin="0,0,0,12" Visibility="Collapsed">
         <StackPanel>
-          <TextBlock x:Name="GuideTitle" Foreground="{StaticResource Accent}" FontWeight="SemiBold" FontSize="14"/>
+          <TextBlock x:Name="GuideTitle" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" FontSize="14"/>
           <Grid Margin="0,7,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="21"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -110,19 +117,19 @@
                 <Setter Property="Margin" Value="0,0,0,6"/>
               </Style>
             </Grid.Resources>
-            <TextBlock Text="1" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+            <TextBlock Text="1" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
             <TextBlock Grid.Column="1" x:Name="GuideFirst"/>
-            <TextBlock Grid.Row="1" Text="2" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="1" Text="2" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
             <TextBlock Grid.Row="1" Grid.Column="1" x:Name="GuideSecond"/>
-            <TextBlock Grid.Row="2" Text="3" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="2" Text="3" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
             <TextBlock Grid.Row="2" Grid.Column="1" Text="Вставьте ключ в поле выше и нажмите «Сохранить». Не отправляйте ключ в чат."/>
           </Grid>
-          <TextBlock x:Name="GuideNote" Foreground="#BDCBD7" TextWrapping="Wrap" FontSize="12" LineHeight="17"/>
+          <TextBlock x:Name="GuideNote" Foreground="{DynamicResource Subtle}" TextWrapping="Wrap" FontSize="12" LineHeight="17"/>
           <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
             <Button x:Name="GuidePortal" Style="{StaticResource Primary}" Height="30"/>
             <Button x:Name="GuideDocs" Content="Справка сервиса" Style="{StaticResource Small}" Margin="5,0,0,0"/>
           </StackPanel>
-          <TextBlock x:Name="GuideError" Visibility="Collapsed" Foreground="#FFBF98" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/>
+          <TextBlock x:Name="GuideError" Visibility="Collapsed" Foreground="{DynamicResource ErrorInk}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/>
         </StackPanel>
       </Border>
       </StackPanel>
@@ -131,7 +138,7 @@
         <StackPanel.Resources>
           <Style TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="#DEE5ED"/>
+            <Setter Property="Foreground" Value="{DynamicResource Body}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Width" Value="61"/>
             <Setter Property="Height" Value="35"/>
@@ -139,16 +146,16 @@
             <Setter Property="Template">
               <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                  <Border x:Name="bg" CornerRadius="7" Background="#2B3542" BorderThickness="1" BorderBrush="#455465">
+                  <Border x:Name="bg" CornerRadius="7" Background="{DynamicResource Surface}" BorderThickness="1" BorderBrush="{DynamicResource Outline}">
                     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                   </Border>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsChecked" Value="True">
-                      <Setter TargetName="bg" Property="Background" Value="#173B38"/>
+                      <Setter TargetName="bg" Property="Background" Value="{DynamicResource Tint}"/>
                       <Setter TargetName="bg" Property="BorderBrush" Value="#4AC3AA"/>
-                      <Setter Property="Foreground" Value="#8EF4DB"/>
+                      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                     </Trigger>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="BorderBrush" Value="White"/></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Body}"/></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </Setter.Value>
@@ -158,19 +165,36 @@
         <ToggleButton x:Name="Ctrl" Content="Ctrl"/>
         <ToggleButton x:Name="Alt" Content="Alt"/>
         <ToggleButton x:Name="Shift" Content="Shift"/>
-        <TextBlock Text="+" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="16" Margin="3,0,10,0"/>
+        <TextBlock Text="+" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="16" Margin="3,0,10,0"/>
         <ComboBox x:Name="KeyList" Width="82" Height="34" FontSize="14" VerticalContentAlignment="Center" MaxDropDownHeight="260" AutomationProperties.Name="Клавиша"/>
         <Button x:Name="Reset" Content="Сбросить" Style="{StaticResource Small}" Margin="5,0,0,0"/>
       </StackPanel>
-      <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,5,0,12" Text="Активные клавиши выделены цветом. F1–F11 можно использовать отдельно."/>
-      <CheckBox x:Name="Mark" Foreground="White" FontSize="14" Content="Подсвечивать выбранный ответ в рамке" VerticalContentAlignment="Center"/>
+      <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,5,0,12" Text="Активные клавиши выделены цветом. F1–F11 можно использовать отдельно."/>
+      <CheckBox x:Name="Mark" Foreground="{DynamicResource Body}" FontSize="14" Content="Подсвечивать ответы в рамке" VerticalContentAlignment="Center"/>
+      <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="12" Margin="0,14,0,2">
+        <StackPanel>
+          <DockPanel>
+            <ComboBox x:Name="ThemeChoice" Width="137" DockPanel.Dock="Right" Height="30" Padding="7,4" VerticalContentAlignment="Center" AutomationProperties.Name="Тема оформления">
+              <ComboBoxItem Content="Тёмная"/><ComboBoxItem Content="Светлая"/>
+            </ComboBox>
+            <TextBlock Text="Тема оформления" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14"/>
+          </DockPanel>
+          <DockPanel Margin="0,8,0,5">
+            <Button x:Name="CheckUpdate" Style="{StaticResource Small}" Content="Проверить обновления" DockPanel.Dock="Right"/>
+            <TextBlock x:Name="VersionLabel" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14"/>
+          </DockPanel>
+          <CheckBox x:Name="Updates" Foreground="{DynamicResource Body}" FontSize="13" Content="Проверять GitHub при запуске" VerticalContentAlignment="Center"/>
+          <TextBlock x:Name="UpdateResult" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Text="Проверяется только версия. Файлы не устанавливаются автоматически."/>
+          <Button x:Name="ReleasePage" Style="{StaticResource Small}" HorizontalAlignment="Left" Visibility="Collapsed" Content="Открыть выпуск на GitHub"/>
+        </StackPanel>
+      </Border>
       </StackPanel>
       </ScrollViewer>
       <StackPanel Grid.Row="2">
-        <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#FFBF98" Margin="0,10,0,0" FontSize="13"/>
+        <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource ErrorInk}" Margin="0,10,0,0" FontSize="13"/>
         <Grid Margin="0,13,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Button x:Name="Cancel" Content="Отмена" Background="#2A3746" Height="36" Margin="0,0,5,0"/>
+          <Button x:Name="Cancel" Content="Отмена" Background="{DynamicResource Surface}" Height="36" Margin="0,0,5,0"/>
           <Button Grid.Column="1" x:Name="Accept" Content="Сохранить" Style="{StaticResource Primary}" Height="36" Margin="5,0,0,0"/>
         </Grid>
       </StackPanel>

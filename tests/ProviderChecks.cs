@@ -44,7 +44,7 @@ namespace Focus
                     !body.Contains("\"stream\":true")) throw new Exception("unexpected request body");
                 if (cancel!=null) {cancel();token.ThrowIfCancellationRequested();}
                 var serializer=new JavaScriptSerializer();
-                string answer=choice+"\nКраткое объяснение.\n@pick|"+choice;
+                string answer=choice+"\nКраткое объяснение.\n@pick|"+choice.Replace(" • ","\n@pick|");
                 string result;
                 if (plain)
                 {
@@ -180,7 +180,7 @@ namespace Focus
                 field.Password="replacement-"+p.Type;
             }
             w.Item<RadioButton>("Gemini").IsChecked=true;
-            w.Item<CheckBox>("GigaBalance").IsChecked=true;
+            w.Item<ComboBox>("OpenMode").SelectedIndex=(int)Plan.Balance;
             w.Item<CheckBox>("TextOnly").IsChecked=true;
             w.Item<TextBox>("ModelId").Text="custom-mode";
             w.Item<Button>("Accept").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

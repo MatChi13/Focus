@@ -5,16 +5,23 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="54"/><RowDefinition Height="*"/><RowDefinition x:Name="AnswerRow" Height="108"/>
     </Grid.RowDefinitions>
-    <Border Background="{StaticResource Panel}" BorderThickness="1,1,1,0" BorderBrush="#495263" CornerRadius="14,14,0,0">
+    <Border Background="{DynamicResource Panel}" BorderThickness="1,1,1,0" BorderBrush="#495263" CornerRadius="14,14,0,0">
       <Grid Margin="9,0,8,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel x:Name="Move" Background="Transparent" Orientation="Horizontal" Cursor="SizeAll" ToolTip="Перетащите рамку. Двойной щелчок вернёт исходный размер и положение по центру.">
           <Image x:Name="BrandIcon" Width="32" Height="32" Margin="3,0,0,0"
                  RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True"/>
           <TextBlock x:Name="Brand" Text="Фокус" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0"/>
-          <TextBlock x:Name="SizeText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,1,0,0" FontSize="12"/>
+          <TextBlock x:Name="SizeText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="14,1,0,0" FontSize="12"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="Quick" Background="{DynamicResource Tint}" Height="34" Padding="9,3" Margin="0,0,7,0"
+                  ToolTip="Быстрая смена сервиса и режима" AutomationProperties.Name="Сменить сервис и режим">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="QuickName" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+              <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70D;" FontSize="11" Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+            </StackPanel>
+          </Button>
           <Button x:Name="Run" Style="{StaticResource Primary}" ToolTip="Распознать область внутри рамки">
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="RunIcon" FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="14" VerticalAlignment="Center"/>
@@ -24,7 +31,8 @@
               </Border>
             </StackPanel>
           </Button>
-          <Border Background="#374251" Width="1" Height="20" Margin="11,0,7,0"/>
+          <Border Background="{DynamicResource Outline}" Width="1" Height="20" Margin="11,0,7,0"/>
+          <Button x:Name="UpdateBadge" Style="{StaticResource Glyph}" Content="&#xE896;" Visibility="Collapsed" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Доступно обновление"/>
           <Button x:Name="Settings" Style="{StaticResource Glyph}" Content="&#xE713;" ToolTip="Режим, ключ и горячие клавиши" AutomationProperties.Name="Настройки"/>
           <Button x:Name="Minimize" Style="{StaticResource Glyph}" Content="&#xE921;" FontSize="12" ToolTip="Свернуть" AutomationProperties.Name="Свернуть"/>
           <Button x:Name="Quit" Style="{StaticResource Glyph}" Content="&#xE8BB;" FontSize="13" ToolTip="Закрыть" AutomationProperties.Name="Закрыть"/>
@@ -34,18 +42,18 @@
     <Border Grid.Row="1" BorderBrush="#53D9BE" BorderThickness="2" x:Name="Frame">
       <Grid x:Name="Area"/>
     </Border>
-    <Border Grid.Row="2" Background="{StaticResource Panel}" BorderThickness="1,0,1,1" BorderBrush="#495263" CornerRadius="0,0,14,14">
+    <Border Grid.Row="2" Background="{DynamicResource Panel}" BorderThickness="1,0,1,1" BorderBrush="#495263" CornerRadius="0,0,14,14">
       <Grid Margin="16,9,13,11">
         <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <DockPanel>
           <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
             <Button x:Name="Sample" Content="Пример" Style="{StaticResource Small}" ToolTip="Открыть задачу для выбранной нейросети"/>
-            <Button x:Name="Configure" Content="Настроить поиск" Style="{StaticResource Small}" Background="#213C3A" Margin="6,0,0,0"/>
+            <Button x:Name="Configure" Content="Настроить поиск" Style="{StaticResource Small}" Background="{DynamicResource Tint}" Margin="6,0,0,0"/>
             <Button x:Name="Copy" Content="&#xE8C8;" Style="{StaticResource Glyph}" Height="26" ToolTip="Скопировать ответ" AutomationProperties.Name="Скопировать"/>
             <Button x:Name="Clear" Content="&#xE894;" Style="{StaticResource Glyph}" Height="26" ToolTip="Очистить ответ и подсветку" AutomationProperties.Name="Очистить"/>
           </StackPanel>
-          <Ellipse x:Name="Dot" Fill="{StaticResource Accent}" Width="7" Height="7" Margin="0,1,8,0"/>
-          <TextBlock x:Name="Status" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
+          <Ellipse x:Name="Dot" Fill="{DynamicResource Accent}" Width="7" Height="7" Margin="0,1,8,0"/>
+          <TextBlock x:Name="Status" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <ScrollViewer Grid.Row="1" Margin="0,4,-9,0" Style="{StaticResource FocusScroll}" x:Name="Scroll">
           <TextBlock x:Name="Detail" FontSize="14" TextWrapping="Wrap" LineHeight="20" Padding="0,0,6,1"/>
@@ -62,10 +70,10 @@
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Handle" Property="Background" Value="{StaticResource Accent}"/>
+              <Setter TargetName="Handle" Property="Background" Value="{DynamicResource Accent}"/>
             </Trigger>
             <Trigger Property="IsDragging" Value="True">
-              <Setter TargetName="Handle" Property="Background" Value="{StaticResource Accent}"/>
+              <Setter TargetName="Handle" Property="Background" Value="{DynamicResource Accent}"/>
               <Setter TargetName="Handle" Property="Width" Value="66"/>
             </Trigger>
           </ControlTemplate.Triggers>

@@ -17,7 +17,7 @@ namespace Focus
         private readonly Func<Options,bool> commit;
         private CancellationTokenSource checking;
         private readonly Dictionary<Mode,PasswordBox> passwords=new Dictionary<Mode,PasswordBox>();
-        private static readonly Mode[] OpenModes={Mode.Balance,Mode.Web,Mode.Fast};
+
         private bool updating;
         private PasswordBox Password { get { return passwords[Provider.IsOpenAI(edit.Mode)?Mode.Balance:edit.Mode]; } }
         private static Visibility Show(bool state) { return state?Visibility.Visible:Visibility.Collapsed; }
@@ -50,18 +50,13 @@ namespace Focus
                 var box=new PasswordBox { Background=System.Windows.Media.Brushes.Transparent, Foreground=System.Windows.Media.Brushes.White,
                     CaretBrush=System.Windows.Media.Brushes.White, BorderThickness=new Thickness(0),FontSize=14,MaxLength=2048 };
                 System.Windows.Automation.AutomationProperties.SetName(box,"Ключ "+provider.Type+" API");
+                box.SetResourceReference(Control.ForegroundProperty,"Body");
+                box.SetResourceReference(PasswordBox.CaretBrushProperty,"Body");
                 passwords.Add(provider.Type,box);
                 Dialog.Item<Grid>("Passwords").Children.Add(box);
             }
-            var balance=Dialog.Item<CheckBox>("GigaBalance");
-            RoutedEventHandler switchBalance=delegate {
-                if (updating) return;
-                if (edit.Mode==Mode.GigaChat) edit.GigaBalance=balance.IsChecked==true;
-                else if (Provider.IsNew(edit.Mode)) edit.Service(edit.Mode).Balance=balance.IsChecked==true;
-                RenderMode();
-            };
-            balance.Checked+=switchBalance;
-            balance.Unchecked+=switchBalance;
+            SetupExtras();
+            foreach (var entry in passwords.Values) entry.PasswordChanged+=delegate {ResetProbe();};
             var wiki=Dialog.Item<CheckBox>("GigaWiki");
             wiki.IsChecked=edit.GigaWiki;
             RoutedEventHandler changeWiki=delegate {
@@ -87,6 +82,7 @@ namespace Focus
             direct.IsChecked=edit.GigaDirect;
             RoutedEventHandler changeRoute=delegate {
                 edit.GigaDirect=direct.IsChecked==true;
+                ResetProbe();
                 ClearNetworkCheck();
                 RenderMode();
             };
@@ -106,6 +102,7 @@ namespace Focus
             modelId.TextChanged+=delegate {
                 if (Provider.IsNew(edit.Mode)) drafts[edit.Mode]=modelId.Text;
                 CancelCatalog();
+                ResetProbe();
                 RenderEffort();
             };
             Dialog.Item<ComboBox>("Effort").SelectionChanged+=delegate { RememberEffort(); };
@@ -142,14 +139,16 @@ namespace Focus
                 var selected=models.SelectedItem as ComboBoxItem;
                 if (selected==null) return;
                 edit.GigaChoice=(GigaVariant)selected.Tag;
+                ResetProbe();
                 if (edit.Mode==Mode.GigaChat) RenderMode();
             };
-            if (configure) edit.Mode=Mode.Balance;
+            if (Provider.IsOpenAI(edit.Mode)) edit.LastOpenAI=edit.Mode;
+            if (configure) edit.Mode=edit.LastOpenAI;
             var openMode=Dialog.Item<ComboBox>("OpenMode");
-            openMode.SelectedIndex=Math.Max(0,Array.IndexOf(OpenModes,edit.Mode));
+            openMode.SelectedIndex=(int)edit.CurrentPlan;
             openMode.SelectionChanged+=delegate {
-                if (!Provider.IsOpenAI(edit.Mode) || openMode.SelectedIndex<0) return;
-                edit.Mode=OpenModes[openMode.SelectedIndex];
+                if (updating || openMode.SelectedIndex<0) return;
+                edit.CurrentPlan=(Plan)openMode.SelectedIndex;
                 RenderMode();
             };
             foreach (Mode val in Enum.GetValues(typeof(Mode)))
@@ -157,7 +156,8 @@ namespace Focus
                 if (val==Mode.Fast || val==Mode.Web) continue;
                 Mode selected = val;
                 Dialog.Item<RadioButton>(selected.ToString()).Checked+=delegate {
-                    edit.Mode=selected==Mode.Balance?OpenModes[openMode.SelectedIndex]:selected;
+                    edit.Mode=selected==Mode.Balance && Provider.IsOpenAI(edit.LastOpenAI)?edit.LastOpenAI:selected;
+                    ResetProbe();
                     if (Provider.IsNew(selected))
                     {
                         string draft;
@@ -181,8 +181,11 @@ namespace Focus
             bool external=Provider.IsNew(edit.Mode);
             bool cloud=giga || external || Provider.IsOpenAI(edit.Mode);
             updating=true;
-            Dialog.Item<CheckBox>("GigaBalance").IsChecked=edit.ParallelWeb;
-            Dialog.Item<CheckBox>("GigaBalance").Visibility=Show(giga || external);
+            Dialog.Item<ComboBox>("OpenMode").SelectedIndex=(int)edit.CurrentPlan;
+            Dialog.Item<CheckBox>("OpenParallel").Visibility=Show(edit.Mode==Mode.Balance);
+            Dialog.Item<CheckBox>("OpenParallel").IsChecked=edit.OpenParallel;
+            Dialog.Item<TextBlock>("PlanHint").Text=cloud?Options.PlanHint(edit.CurrentPlan):"";
+            Dialog.Item<TextBlock>("PlanHint").Visibility=Show(cloud);
             Dialog.Item<CheckBox>("TextOnly").IsChecked=external && edit.Service(edit.Mode).TextOnly;
             Dialog.Item<CheckBox>("TextOnly").Visibility=Show(external);
             var gemini=edit.Mode==Mode.Gemini?edit.Service(Mode.Gemini):null;
@@ -191,9 +194,10 @@ namespace Focus
             Dialog.Item<CheckBox>("GeminiWiki").Visibility=Show(gemini!=null && gemini.Balance);
             Dialog.Item<CheckBox>("GeminiWiki").IsChecked=gemini!=null && gemini.WikiFallback;
             updating=false;
-            Dialog.Item<DockPanel>("OpenPanel").Visibility=Show(Provider.IsOpenAI(edit.Mode));
+            Dialog.Item<DockPanel>("OpenPanel").Visibility=Show(cloud);
             Dialog.Item<DockPanel>("GigaPanel").Visibility=Show(giga);
             Dialog.Item<DockPanel>("GigaNetwork").Visibility=Show(giga);
+            Dialog.Item<Button>("ProbeHost").Visibility=Show(!giga);
             Dialog.Item<CheckBox>("GigaWiki").Visibility=Show(giga && edit.GigaBalance);
             if (!giga) ClearNetworkCheck();
             Dialog.Item<DockPanel>("ProviderPanel").Visibility=Show(external);
@@ -220,6 +224,7 @@ namespace Focus
                 case Mode.Wiki: hint="В Википедию отправятся слова из распознанного вопроса. Вы увидите фрагмент статьи. Ключ не нужен."; break;
                 default: hint="Без интернета. Windows распознает текст, а Фокус решит простой пример и подсветит ответ. Ключ не нужен."; break;
             }
+            if (edit.Mode==Mode.Balance && edit.OpenParallel) hint="Снимок получит OpenAI, текст вопроса — DuckDuckGo.";
             Dialog.Item<TextBlock>("Hint").Text=hint;
             ShowKeyGuide(cloud && Dialog.Item<Border>("KeyGuidePanel").Visibility==Visibility.Visible);
             if (cloud) KeyNote();
@@ -363,6 +368,7 @@ namespace Focus
                     if (key.Length>0) edit.ActiveKey=key;
                     RequiredKey();
                 }
+                edit.CheckUpdates=Dialog.Item<CheckBox>("Updates").IsChecked==true;
                 edit.Mark=Dialog.Item<CheckBox>("Mark").IsChecked==true;
                 if (!commit(edit)) { Error("Сочетание уже занято. Выберите другое."); return; }
                 if (edit.Mode!=Mode.GigaChat) GigaClient.ForgetAll();

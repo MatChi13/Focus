@@ -36,9 +36,9 @@ namespace Focus
         private void Display(string caption, string body, bool idle, bool error)
         {
             status.Text=caption;
-            status.Foreground=Window.Item<System.Windows.Shapes.Ellipse>("Dot").Fill=Ink(error?"#FFBA8F":"#6DEBCC");
+            status.Foreground=Window.Item<System.Windows.Shapes.Ellipse>("Dot").Fill=Palette(error?"ErrorInk":"Accent");
             detail.Text=body;
-            detail.Foreground=Ink(idle?"#CFD8E5":"#F4F7FC");
+            detail.Foreground=Palette(idle?"Subtle":"Body");
             detail.FontSize=idle?14:15;
             Button("Sample").Visibility=Show(idle || demo!=null);
             Button("Sample").Content=demo==null?"Пример":"Убрать пример";
@@ -79,11 +79,14 @@ namespace Focus
                 case Mode.Wiki: label="Википедия"; help="Выделите вопрос. В Википедию отправится распознанный текст. Снимок останется на компьютере."; break;
                 default: label="Локально"; help="Наведите рамку на текст или арифметический пример. Для ответа по скриншоту настройте поиск."; break;
             }
+            if (prefs.Mode!=Mode.Local && prefs.Mode!=Mode.Wiki)
+                label=Options.PlanName(prefs.CurrentPlan)+" · "+Provider.Name(prefs.Mode)+(Provider.IsNew(prefs.Mode)?" · "+prefs.Service(prefs.Mode).Model:prefs.Mode==Mode.GigaChat?" "+GigaClient.Label(prefs.GigaChoice):"");
+            if (prefs.Mode==Mode.Balance && prefs.OpenParallel) help="OpenAI получит снимок. DuckDuckGo получит текст вопроса.";
             if (demo!=null)
             {
                 label="Пример · "+Provider.Name(prefs.Mode);
                 help="Нажмите «Найти», чтобы отправить задание в "+Provider.Name(prefs.Mode)+". "+
-                    (prefs.ParallelWeb?"Включён веб-поиск. ":"")+"Запросы могут быть платными.";
+                    (prefs.ParallelWeb || prefs.Mode==Mode.Web?"Включён веб-поиск. ":"")+"Запросы могут быть платными.";
             }
             if (activeKey==0) { label="Сочетание занято"; help="Выберите другие клавиши в настройках. Кнопка «Найти» доступна."; }
             Display(label,help,true,activeKey==0);
@@ -92,6 +95,7 @@ namespace Focus
         private void Waiting()
         {
             bool busy=running!=null;
+            Button("Quick").IsEnabled=!busy;
             Text("RunTitle").Text=busy?"Стоп":"Найти";
             Text("RunIcon").Text=busy?"\uE71A":"\uE721";
             Button("Run").ToolTip=busy?"Отменить запрос":"Распознать область внутри рамки";
@@ -113,6 +117,7 @@ namespace Focus
         {
             if (closed || modal || Window.WindowState!=WindowState.Normal) return;
             if (running!=null) { Stop(); return; }
+            if (switcher!=null) switcher.IsOpen=false;
             var operation = new CancellationTokenSource(TimeSpan.FromSeconds(40));
             running=operation;
             CancellationToken token=operation.Token;
@@ -120,7 +125,11 @@ namespace Focus
             var example=demo==null?null:(FrameworkElement)demo.Content;
             string effort=prefs.OpenAIEffort;
             var profile=Provider.IsNew(mode)?prefs.Service(mode).Copy():null;
-            bool balance=mode==Mode.Balance || mode==Mode.GigaChat || profile!=null;
+            if (profile!=null) profile.Automatic=prefs.AutoDepth(profile.Model);
+            var strategy=profile??new ServiceSettings { Precise=prefs.CurrentPlan==Plan.Precise,
+                Automatic=prefs.AutoDepth(Reasoning.OpenAIModel) };
+            var plan=prefs.CurrentPlan;
+            bool balance=Provider.IsOpenAI(mode) || mode==Mode.GigaChat || profile!=null;
             bool web=prefs.ParallelWeb;
             var search=!web ? null : mode==Mode.Gemini && profile.WikiFallback ? GigaWeb.Fallback :
                 GigaWeb.For(mode==Mode.GigaChat && prefs.GigaWiki);
@@ -128,10 +137,10 @@ namespace Focus
             var gigaClient=mode==Mode.GigaChat ? GigaClient.For(prefs.GigaDirect) : null;
             TimeSpan? first=null;
             string stage=mode==Mode.GigaChat ? "GigaChat" : balance ? "Баланс" : mode==Mode.Web ? "Поиск в сети" : mode==Mode.Fast ? "Анализ снимка" : mode==Mode.Wiki?"Поиск статьи":"Распознавание";
-            if (profile!=null || web) stage=Provider.Name(mode)+(web?" + поиск":"");
+            if (mode!=Mode.Local && mode!=Mode.Wiki) stage=Provider.Name(mode)+" · "+Options.PlanName(plan);
             EventHandler tick=delegate {
-                if (running==operation) status.Text=web && first.HasValue ? "Предварительно за "+TimeLabel(first.Value)+" · проверяю…" :
-                    balance ? ProgressLabel(stage,watch.Elapsed,first) : stage+"  ·  "+Seconds;
+                if (running==operation) status.Text=(web || plan==Plan.Precise) && first.HasValue ? "Предварительно за "+TimeLabel(first.Value)+" · проверяю…" :
+                    balance && plan==Plan.Balance ? ProgressLabel(stage,watch.Elapsed,first) : stage+"  ·  "+Seconds;
             };
             clock.Tick+=tick;
             Waiting();
@@ -150,7 +159,7 @@ namespace Focus
                 Action<string> partial=t=>Window.Dispatcher.BeginInvoke(new Action(()=>{
                     if (running!=operation || token.IsCancellationRequested) return;
                     detail.Text=t;
-                    if (balance && (!first.HasValue || web))
+                    if (balance && !first.HasValue)
                     {
                         first=watch.Elapsed;
                         tick(null,EventArgs.Empty);
@@ -159,18 +168,18 @@ namespace Focus
                 using (var shot=example==null ? Desktop.Capture(bounds) : ExampleImage(example,bounds.Size))
                 {
                     var result=await Task.Run(()=>ProcessImage(shot,mode,key,show,partial,token,gigaChoice,gigaClient,
-                        search,preview,profile,openAIEffort:effort,example:example!=null),token);
+                        search,preview,strategy,openAIEffort:effort,example:example!=null),token);
                     if (operation!=running) return;
                     token.ThrowIfCancellationRequested();
                     running=null; Waiting();
                     copyText=result.Text;
-                    TimeSpan latency=first??watch.Elapsed;
+                    TimeSpan latency=watch.Elapsed;
                     string caption=balance ? result.Engine+" · ответ за "+TimeLabel(latency) : result.Engine+"  ·  "+Seconds;
                     if (example!=null && Provider.IsOpenAI(mode)) caption="OpenAI · "+caption;
                     Display(caption,result.Text,false,false);
-                    if (balance && Math.Round(latency.TotalSeconds,2,MidpointRounding.AwayFromZero)>Target.TotalSeconds)
-                        status.Foreground=Window.Item<System.Windows.Shapes.Ellipse>("Dot").Fill=Ink("#FFBA8F");
-                    if (web && result.Links.Count>0) detail.Inlines.Add(new Run("\nРезультаты поиска") { FontSize=13, Foreground=Ink("#CFD8E5") });
+                    if (balance && Math.Round(latency.TotalSeconds,2,MidpointRounding.AwayFromZero)>(plan==Plan.Fast?2:plan==Plan.Precise?15:5))
+                        status.Foreground=Window.Item<System.Windows.Shapes.Ellipse>("Dot").Fill=Palette("ErrorInk");
+                    if ((web || mode==Mode.Web) && result.Links.Count>0) detail.Inlines.Add(new Run("\nРезультаты поиска") { FontSize=13, Foreground=Palette("Subtle") });
                     AddLinks(result.Links);
                     if (show && result.Boxes.Count>0 && bounds==Desktop.Pixels(area))
                     {
@@ -189,7 +198,7 @@ namespace Focus
                     running=null; Waiting();
                     string help=token.IsCancellationRequested?"Ожидание превысило 40 секунд. Проверьте подключение и повторите запрос." :
                         ex is Notice ? ex.Message :
-                        ex is HttpRequestException || ex is System.IO.IOException ? "Нет связи с сервисом. Проверьте интернет или попробуйте позже." :
+                        ex is HttpRequestException || ex is System.IO.IOException ? Diagnostics.NetworkHelp(ex) :
                         "Проверьте, что область видна на экране. Откройте настройки и попробуйте ещё раз.";
                     Display("Не удалось получить ответ",help,false,true);
                 }
@@ -205,7 +214,7 @@ namespace Focus
             {
                 var uri=links[i];
                 var link=new Hyperlink(new Run("["+(i+1)+"] "+uri.Host.Replace("www.",""))) {
-                    Foreground=Ink("#82EBD3"), ToolTip=uri.AbsoluteUri, FontSize=13
+                    Foreground=Palette("Accent"), ToolTip=uri.AbsoluteUri, FontSize=13
                 };
                 link.Click+=delegate {
                     try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true}); }
@@ -223,7 +232,8 @@ namespace Focus
         {
             if (example && (mode==Mode.Local || mode==Mode.Wiki))
                 throw new Notice("Для примера выберите нейросеть в настройках.");
-            var elapsed=mode==Mode.Gemini ? Stopwatch.StartNew() : null;
+            var elapsed=Stopwatch.StartNew();
+            bool precise=mode==Mode.Web || profile!=null && profile.Precise && (profile.Balance || mode==Mode.GigaChat && web!=null);
             if (mode==Mode.Local || mode==Mode.Wiki)
             {
                 var lines=await ReadLines(shot,token,true);
@@ -238,7 +248,7 @@ namespace Focus
             bool external=Provider.IsNew(mode);
             if (external && profile==null) profile=new ServiceSettings();
             bool textOnly=external ? profile.TextOnly : giga && !GigaClient.UsesImage(gigaChoice);
-            bool balance=mode==Mode.Balance || giga || external;
+            bool balance=mode==Mode.Balance || giga || external || mode==Mode.Web;
             // The copy belongs to OCR. A slow recognition job cannot keep the UI
             // waiting or use the captured bitmap after the request is disposed.
             var local=(mark || balance) ? ReadCopy((D.Bitmap)shot.Clone(),token) : Task.FromResult(new List<Line>());
@@ -250,7 +260,7 @@ namespace Focus
                 if (textOnly || string.IsNullOrWhiteSpace(key)) await local;
                 else await Task.WhenAny(local,headStart);
                 token.ThrowIfCancellationRequested();
-                if (!example && local.Status==TaskStatus.RanToCompletion)
+                if (!example && !precise && local.Status==TaskStatus.RanToCompletion)
                 {
                     var computed=Matching.SimpleQuestion(local.Result);
                     if (computed==null && ((giga && web!=null) || (external && profile.Balance)))
@@ -283,11 +293,17 @@ namespace Focus
             else if (giga)
             {
                 string recognized=textOnly ? string.Join("\n",(await local).Select(l=>l.Text)) : null;
-                answer=await (gigaClient??GigaClient.For(false)).Ask(key,gigaChoice,bytes,recognized,shot.Size,progress,token,web,local,preview);
+                answer=await (gigaClient??GigaClient.For(false)).Ask(key,gigaChoice,bytes,recognized,shot.Size,progress,token,web,local,preview,precise,elapsed);
             }
-            else answer=await Search.Cloud(bytes,shot.Size,key,mode,progress,token,openAIEffort);
+            else
+            {
+                if (profile!=null && profile.Automatic==true)
+                    openAIEffort=Options.Depth(mode,mode==Mode.Web ? Plan.Precise : mode==Mode.Balance?Plan.Balance:Plan.Fast,
+                        Reasoning.OpenAIModel,null,local.Status==TaskStatus.RanToCompletion?local.Result:null);
+                answer=await Search.OpenAI(bytes,shot.Size,key,mode,progress,token,openAIEffort,web,local,preview,elapsed);
+            }
             if (formulaImage) answer.Engine+=" · снимок рамки";
-            if (!mark || answer.SuppressMarker) return answer;
+            if (answer.SuppressMarker || (!mark && answer.Picks.Count<2 && !(answer.Headline??"").Contains(" • "))) return answer;
             if (balance && !local.IsCompleted)
             {
                 await Task.WhenAny(local,Task.Delay(400,token));
@@ -295,12 +311,20 @@ namespace Focus
                 if (!local.IsCompleted) return answer;
             }
             var ocr=await local;
+            var options=Quiz.Extract(ocr);
+            if (options!=null && options.MarkMultiple(answer,mark)) return answer;
+            if (options==null && (answer.Picks.Count>1 || (answer.Headline??"").Contains(" • ")))
+            {
+                answer.SuppressMarker=true;
+                answer.Text+="\nНе удалось распознать весь список вариантов для подсветки.";
+                return answer;
+            }
+            if (!mark) return answer;
             // A correct answer can arrive without a machine-readable @pick.
             // Restrict recovery to the option group so a repeated term in the
             // question, hint or explanation cannot attract the marker.
             if (balance && answer.Picks.Count<=1)
             {
-                var options=Quiz.Extract(ocr);
                 if (options!=null)
                 {
                     var row=options.Match(answer.Headline);

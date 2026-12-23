@@ -290,16 +290,16 @@ namespace Focus
         }
 
         private Task<Answer> WithSearch(string key,GigaVariant choice,string file,string text,Size size,
-            Action<string> progress,Task<SearchResults> search,Task<List<Line>> ocr,CancellationToken ct)
+            Action<string> progress,Task<SearchResults> search,Task<List<Line>> ocr,CancellationToken ct,bool precise,System.Diagnostics.Stopwatch elapsed)
         {
             return WebReview.Run("GigaChat",(hits,quiz,review,onlyText,show,token)=>{
                 string json=Request(choice,onlyText?null:file,onlyText?quiz.Question:text,hits,quiz,review);
                 return Generate(key,json,size,show,token);
-            },progress,search,ocr,ct);
+            },progress,search,ocr,ct,elapsed,precise);
         }
 
         internal async Task<Answer> Ask(string inputKey,GigaVariant choice,byte[] bytes,string text,Size size,
-            Action<string> progress,CancellationToken ct,GigaWeb web=null,Task<List<Line>> ocr=null,Action<string> preview=null)
+            Action<string> progress,CancellationToken ct,GigaWeb web=null,Task<List<Line>> ocr=null,Action<string> preview=null,bool precise=false,System.Diagnostics.Stopwatch elapsed=null)
         {
             string key=NormalizeKey(inputKey);
             bool vision=UsesImage(choice);
@@ -312,13 +312,13 @@ namespace Focus
             using (var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct))
             try
             {
-                var search=web==null ? null : web.Lookup(ocr,preview,lifetime.Token);
+                var search=web==null ? null : web.Lookup(ocr,preview,lifetime.Token,precise);
                 if (vision) uploaded=await Upload(bytes,key,ct);
                 else if (search!=null) await Token(key,ct);
                 ct.ThrowIfCancellationRequested();
                 answer=search==null
                     ? await Generate(key,Request(choice,uploaded,text,null,null),size,progress,ct)
-                    : await WithSearch(key,choice,uploaded,text,size,progress,search,ocr,ct);
+                    : await WithSearch(key,choice,uploaded,text,size,progress,search,ocr,ct,precise,elapsed);
             }
             // After the HTTP headers, a streaming completion can still break during a read.
             catch (IOException e) { failure=ConnectionError(new Uri(Api),"чтение ответа",e); }

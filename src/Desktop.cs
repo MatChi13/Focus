@@ -17,7 +17,7 @@ using Drawing = System.Drawing;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Фокус")]
 [assembly: AssemblyDescription("Поиск в выделенной области экрана")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 namespace Focus
 {
@@ -102,7 +102,7 @@ namespace Focus
         }
     }
 
-    internal sealed class Options
+    internal sealed partial class Options
     {
         public int X,Y,Width,Height;
         public double PanelHeight=DefaultPanelHeight;
@@ -142,7 +142,7 @@ namespace Focus
 
         internal bool ParallelWeb
         {
-            get { return Mode==Mode.GigaChat ? GigaBalance : Provider.IsNew(Mode) && Service(Mode).Balance; }
+            get { return Mode==Mode.Balance ? OpenParallel : Mode==Mode.GigaChat ? GigaBalance : Provider.IsNew(Mode) && Service(Mode).Balance; }
         }
 
         internal string CurrentSecret

@@ -54,7 +54,7 @@ namespace Focus
 
         internal static string Unlabel(string s)
         {
-            return Regex.Replace(s.Trim(), @"^(?:[○◯●•□✓☐]\s*)?(?:\(?[a-zа-я0-9][\)\.:]\s+|[oо]\s+)?",
+            return Regex.Replace(s.Trim(), @"^(?:[○◯●•□✓☐☑]\s*)?(?:\(?[a-zа-я0-9][\)\.:]\s+|[oо]\s+)?",
                 "", RegexOptions.IgnoreCase);
         }
 

@@ -17,7 +17,8 @@ namespace Focus
     internal sealed class ServiceSettings
     {
         public string Secret="",Model="";
-        public bool TextOnly, Balance, FormulaImages, WikiFallback;
+        public bool TextOnly, Balance, FormulaImages, WikiFallback, Precise;
+        public bool? Automatic;
         public Dictionary<string,string> Efforts=new Dictionary<string,string>();
         public string RouterModel;
         public string[] RouterLevels;
@@ -300,6 +301,13 @@ namespace Focus
             var service=Provider.For(mode);
             string key=Provider.ValidateKey(mode,credential);
             string model=service.ModelId(profile.Model);
+            if (profile.Automatic==true)
+            {
+                profile=profile.Copy();
+                var plan=!profile.Balance?Plan.Fast:profile.Precise?Plan.Precise:Plan.Balance;
+                profile.Efforts[model]=Options.Depth(mode,plan,model,profile,
+                    local.Status==TaskStatus.RanToCompletion ? local.Result:null);
+            }
             string text=null;
             if (profile.TextOnly)
             {
@@ -332,8 +340,8 @@ namespace Focus
             using (var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct))
             try
             {
-                search=(web??(mode==Mode.Gemini && profile.WikiFallback ? GigaWeb.Fallback : GigaWeb.Shared)).Lookup(local,preview,lifetime.Token);
-                var result=await WebReview.Run(mode.ToString(),generate,progress,search,local,ct,elapsed);
+                search=(web??(mode==Mode.Gemini && profile.WikiFallback ? GigaWeb.Fallback : GigaWeb.Shared)).Lookup(local,preview,lifetime.Token,profile.Precise);
+                var result=await WebReview.Run(mode.ToString(),generate,progress,search,local,ct,elapsed,profile.Precise);
                 if (result.WebNote!=null) result.Text+="\n"+result.WebNote;
                 return result;
             }

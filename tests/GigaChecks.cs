@@ -449,9 +449,9 @@ namespace Focus
                 other.Visibility==Visibility.Collapsed && giga.Password.Length==0,"GigaChat settings and blank password field");
             model.SelectedIndex=(int)GigaVariant.LiteText;
             Verify(dialog.Item<TextBlock>("Hint").Text.Contains("только текст"),"GigaChat text privacy hint");
-            var online=dialog.Item<CheckBox>("GigaBalance");
-            Verify(online.IsChecked==false && online.Visibility==Visibility.Visible,"legacy GigaChat settings keep web off");
-            online.IsChecked=true;
+            var online=dialog.Item<ComboBox>("OpenMode");
+            Verify(online.SelectedIndex==(int)Plan.Fast && online.Visibility==Visibility.Visible,"legacy GigaChat settings keep web off");
+            online.SelectedIndex=(int)Plan.Balance;
             copy.GigaBalance=true;
             var backup=dialog.Item<CheckBox>("GigaWiki");
             Verify(backup.Visibility==Visibility.Visible && backup.IsChecked==false && !copy.GigaWiki,
@@ -469,7 +469,7 @@ namespace Focus
             Verify(dialog.Item<TextBlock>("Error").Text==GigaClient.KeyError,"reject invalid GigaChat key on save");
             dialog.Item<RadioButton>("Balance").IsChecked=true;
             Verify(backup.Visibility==Visibility.Collapsed && dialog.Item<DockPanel>("GigaNetwork").Visibility==Visibility.Collapsed &&
-                online.Visibility==Visibility.Collapsed && other.Visibility==Visibility.Visible && other.Password.Length==0 && giga.Visibility==Visibility.Collapsed &&
+                online.SelectedIndex==(int)Plan.Balance && other.Visibility==Visibility.Visible && other.Password.Length==0 && giga.Visibility==Visibility.Collapsed &&
                 dialog.Item<DockPanel>("GigaPanel").Visibility==Visibility.Collapsed,"switching providers isolates keys");
             other.Password=fakeKey;
             dialog.Item<Button>("Accept").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -48,7 +48,7 @@ th{background:#22313e;color:#eff8ff}td{border-top:1px solid #354354}tr:nth-child
 </style></head>
 <body id="top"><div class="layout">
 <aside><a class="brand" href="#top"><img alt="" src="data:image/png;base64,$logo">Фокус</a>
-<nav aria-label="Разделы инструкции">$($links -join [Environment]::NewLine)</nav></aside>
+<nav aria-label="Разделы инструкции">$($links -join "`n")</nav></aside>
 <main><h1>Инструкция</h1>
 $html
 <a href="#top">↑ К началу</a>

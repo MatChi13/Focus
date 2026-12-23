@@ -37,6 +37,9 @@ namespace Focus
                     System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
                 Window.Icon=Window.Item<Image>("BrandIcon").Source=icon.Frames.OrderByDescending(f=>f.PixelWidth).First();
             }
+            Appearance.Set(Window,prefs.Light);
+            Button("Quick").Click+=delegate { QuickMenu(); };
+            Button("UpdateBadge").Click+=delegate { if (!Diagnostics.OpenRelease()) status.Text="Не удалось открыть GitHub"; };
             area=Window.Item<Grid>("Area");
             answerRow=(RowDefinition)Window.FindName("AnswerRow");
             minimumAbovePanel=Window.MinHeight-answerRow.Height.Value;
@@ -58,14 +61,14 @@ namespace Focus
                     Desktop.Place(Window,saved);
                 }
             };
-            Window.Loaded+=delegate { Layout(); Idle(); };
+            Window.Loaded+=delegate { Layout(); Idle(); CheckAtStart(); };
             // Only changes to the capture area invalidate a pending answer or marker.
             area.SizeChanged+=delegate { if (Window.IsLoaded) Moved(); };
             Window.SizeChanged+=delegate { if (Window.IsLoaded) { Remember(prefs); Layout(); } };
             Window.LocationChanged+=delegate { if (Window.IsLoaded) Moved(); };
             Window.StateChanged+=delegate { if (Window.WindowState==WindowState.Minimized) { Stop(); RemoveMarker(); if (demo!=null) demo.Hide(); } else Moved(); };
             Window.Closing+=delegate {
-                closed=true; Stop(); RemoveMarker(); CloseDemo();
+                closed=true; updateLife.Cancel(); updateLife.Dispose(); if (switcher!=null) switcher.IsOpen=false; Stop(); RemoveMarker(); CloseDemo();
                 if (activeKey!=0) Desktop.UnregisterHotKey(Window.Handle(),activeKey);
                 Remember(prefs);
                 try { prefs.Save(); } catch { }
@@ -178,9 +181,11 @@ namespace Focus
         {
             double w=Window.ActualWidth;
             Text("Hot").Text=prefs.Label;
-            Window.Item<Border>("KeyBadge").Visibility=Show(w>475 && activeKey!=0);
-            Text("Brand").Visibility=Show(w>370);
-            Text("SizeText").Visibility=Show(w>570 || (w<=475 && w>455));
+            double space=w-(Button("UpdateBadge").Visibility==Visibility.Visible?32:0);
+            Text("QuickName").Text=space>455?ServiceName(prefs.Mode):"";
+            Window.Item<Border>("KeyBadge").Visibility=Show(space>590 && activeKey!=0);
+            Text("Brand").Visibility=Show(space>422 && (space<=455 || space>510));
+            Text("SizeText").Visibility=Show(space>725);
             if (Window.IsLoaded && Window.IsVisible && Window.WindowState==WindowState.Normal)
             {
                 var b=Desktop.Pixels(area);
@@ -215,14 +220,21 @@ namespace Focus
             return IntPtr.Zero;
         }
 
-        private void Configure(bool configure)
+        private void Configure(bool configure,Options suggested=null)
         {
             Stop(); RemoveMarker();
             modal=true;
             try
             {
-                var p=new Preferences(Window,prefs,configure,o=>Register(o,true));
-                if (p.Dialog.ShowDialog()==true) { CloseDemo(); Layout(); }
+                var p=new Preferences(Window,suggested??prefs,configure,o=>Register(o,true));
+                bool wasChecking=prefs.CheckUpdates;
+                if (p.Dialog.ShowDialog()==true)
+                {
+                    Appearance.Set(Window,prefs.Light);
+                    if (!prefs.CheckUpdates) Button("UpdateBadge").Visibility=Visibility.Collapsed;
+                    else if (!wasChecking) CheckAtStart();
+                    CloseDemo(); Layout();
+                }
             }
             finally { modal=false; Idle(); }
         }

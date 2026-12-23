@@ -73,9 +73,20 @@ namespace Focus
             var anchor=prompt??original.FirstOrDefault(l=>Quiz.IsInstruction(l.Text));
             if (anchor==null) return original;
             var end=anchor.Box.Bottom;
+            // A wrapped instruction can have a very short last line. Do not
+            // mistake it for the first option and shift the whole alphabet.
+            if (prompt==null)
+            {
+                foreach (var row in original.Where(l=>l.Box.Top>=end).OrderBy(l=>l.Box.Top))
+                {
+                    if (row.Box.Top-end>anchor.Box.Height || Matching.Unlabel(row.Text)!=row.Text) break;
+                    end=row.Box.Bottom;
+                }
+            }
             if (end>image.Height*0.65 || image.Width>3600) return original;
             var all=Bands(image,end+2);
-            var boxes=all.Where(r=>r.Width<r.Height*12 && (prompt!=null || r.Top-end>r.Height*0.7)).Take(12).ToList();
+            bool multiple=original.Take(6).Any(l=>Quiz.MultiInstruction(l.Text));
+            var boxes=all.Where(r=>r.Width<r.Height*(multiple?24:12) && (prompt!=null || r.Top-end>r.Height*0.7)).Take(12).ToList();
             bool formula=original.Any(l=>l.Box.Top<end && l.Text.Contains("="));
             var result=original.ToList();
             // If OCR stops at the last equality sign, the ink of the remaining
@@ -157,7 +168,7 @@ namespace Focus
         // separate columns. The padding words never enter the returned text.
         private static async Task<bool> ReadLabels(Bitmap image,List<Rectangle> boxes,List<Line> result,CancellationToken token)
         {
-            using (var sheet=new Bitmap(900,boxes.Count*70+40))
+            using (var sheet=new Bitmap(1100,boxes.Count*70+40))
             using (var font=new Font("Segoe UI",30,GraphicsUnit.Pixel))
             {
                 var recovered=new Line[boxes.Count];
@@ -195,7 +206,7 @@ namespace Focus
                 var box=boxes[i];
                 var parts=extra.Where(l=>Math.Abs(l.Box.Top+l.Box.Height/2-41-70*i)<25).OrderBy(l=>l.Box.Left);
                 var m=Regex.Match(string.Join(" ",parts.Select(l=>l.Text)),
-                    @"^ответ\s*[:.]\s*["+alphabet[i]+@"][.)]\s*(.{1,32}?)\s*конец$",RegexOptions.IgnoreCase);
+                    @"^ответ\s*[:.]\s*["+alphabet[i]+@"][.)]\s*(.{1,48}?)\s*кон[е€]ц$",RegexOptions.IgnoreCase);
                 if (!m.Success) continue;
                 string text=Quiz.Readable(m.Groups[1].Value.Trim()).Replace('—','−').Replace('–','−');
                 text=Regex.Replace(text,@"^([−-])\s+(?=\d)","$1");
@@ -204,11 +215,24 @@ namespace Focus
                 else text=Regex.Replace(text,@"\b[ОоOoЗз]\b",v=>"Зз".Contains(v.Value)?"3":"0");
                 text=Regex.Replace(text,@"(?<=\d)\.(?=\d)",",");
                 text=Regex.Replace(text,@"(?<=\d)[.,]\s+(?=\d)",", ");
+                if (Regex.IsMatch(text,@"^[0-9бз](?:, [0-9бз]){2,}$",RegexOptions.IgnoreCase))
+                    text=text.ToLowerInvariant().Replace('з','3').Replace('б','6');
                 string interval=ReadInterval(image,box,text);
                 if (interval!=null) text=interval;
                 var prior=result.Where(l=>box.IntersectsWith(l.Box)).ToArray();
                 if (prior.Length>1) return false;
-                if (!Regex.IsMatch(text,@"^(?:∞|"+number+@"(?:%|\s*(?:млн|тыс|руб)\.?\s*[Р₽]?)?|\d+(?:, \d+)* и \d+|"+
+                if (prior.Length==1 && Regex.IsMatch(text,@"^[а-яё ]{4,} − \d+(?:,\d+)?$",RegexOptions.IgnoreCase))
+                {
+                    string prefix=text.Split('−')[0].Trim();
+                    string oldText=Matching.Unlabel(prior[0].Text);
+                    if (oldText.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) &&
+                        Regex.Replace(text,@"\D","").StartsWith(Regex.Replace(oldText,@"\D","")))
+                    {
+                        restored[i]=new Line(alphabet[i][0]+". "+text,box);
+                        continue;
+                    }
+                }
+                if (!Regex.IsMatch(text,@"^(?:∞|"+number+@"(?:%|\s*(?:А|м/с|км/ч|м|Вт|Дж|Ом|кг|Н|Гц)|\s*(?:млн|тыс|руб)\.?\s*[Р₽]?)?|\d+(?:, \d+){2,}|\d+(?:, \d+)* и \d+|"+
                     @"\d+\s*[АAБB]\s*и\s*\d+\s*[АAБB]|[АAБB]\s+(?:[-−→]\s*)?[АAБB][,.]\s*"+number+@"\s*млн|"+
                     number+@"\s*[<>≤≥]\s*[а-яa-z]\s*[<>≤≥]\s*"+number+@")$",RegexOptions.IgnoreCase))
                 {
@@ -227,6 +251,7 @@ namespace Focus
                         ConnectedLoop(image,box))) continue;
                     if (Regex.IsMatch(old,@"^["+alphabet[i]+@"][.)]\s+",RegexOptions.IgnoreCase) &&
                         digits.Length==fresh.Length && text!="∞" && interval==null &&
+                        !(text.Contains("/") && !text.Contains(" ") && Matching.Unlabel(old).Contains(" ")) &&
                         !(text.Contains(" и ") && Regex.IsMatch(old,@"^[А-Яа-яA-Za-z][.)]\s*\d+\s+\d+$")))
                     {
                         restored[i]=prior[0];

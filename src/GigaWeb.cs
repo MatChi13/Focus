@@ -185,12 +185,12 @@ namespace Focus
             }
         }
 
-        internal async Task<SearchResults> Lookup(Task<List<Line>> ocr,Action<string> preview,CancellationToken ct)
+        internal async Task<SearchResults> Lookup(Task<List<Line>> ocr,Action<string> preview,CancellationToken ct,bool precise=false)
         {
             using (var budget=CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 var token=budget.Token;
-                var deadline=Task.Delay(limit,token);
+                var deadline=Task.Delay(precise ? limit+1500 : limit,token);
                 if (await Task.WhenAny(ocr,deadline)!=ocr || ocr.Status!=TaskStatus.RanToCompletion)
                     return new SearchResults("Не удалось распознать вопрос для поиска.");
                 string query=Query(ocr.Result);
@@ -198,6 +198,12 @@ namespace Focus
                 bool question=ocr.Result.Any(l=>l.Text.Contains("?")) || Quiz.Extract(ocr.Result)!=null;
                 var pending=new List<Task<SearchResults>> { fallback && question ? WithFallback(query,token) : Fetch(query,token) };
                 if (wiki && !fallback && question) pending.Add(Wikipedia(query,token));
+                if (precise && question && !Regex.IsMatch(query,@"\b(?:не|кроме|без|not|except)\b",RegexOptions.IgnoreCase))
+                {
+                    var compact=WikiTerms(query);
+                    if (compact.Length>=8 && !string.Equals(query,compact,StringComparison.OrdinalIgnoreCase))
+                        pending.Add(Fetch(compact,token));
+                }
                 var pool=new List<WebHit>();
                 string reason=null;
                 while (pending.Count>0 && !deadline.IsCompleted)
@@ -213,14 +219,14 @@ namespace Focus
                         pool.AddRange(found);
                         // Limit the wait for the other source once useful material
                         // is available. The outer deadline still covers both.
-                        if (pending.Count>0)
+                        if (!precise && pending.Count>0)
                             deadline=Task.WhenAny(deadline,Task.Delay(found[0].Url.Host.EndsWith(".wikipedia.org")?450:90,token));
                     }
                 }
                 budget.Cancel();
                 if (ct.IsCancellationRequested || pool.Count==0)
                     return new SearchResults(reason??"Время ожидания поиска истекло.");
-                var hits=Rank(query,pool);
+                var hits=Rank(query,pool,precise?5:3);
                 if (hits.Count!=0 && preview!=null)
                     preview("Фрагмент поиска · "+hits[0].Url.Host+"\n"+hits[0].Snippet);
                 return hits;
